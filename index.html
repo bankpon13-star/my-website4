@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>บวกเลขแสนสนุก (5 วิอันตราย) - Jamasu</title>
+    <link href="https://fonts.googleapis.com" rel="stylesheet">
+    <style>
+        :root { --primary: #FF6B6B; --secondary: #FF9A8B; --accent: #4834d4; --success: #2ecc71; --warning: #f1c40f; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            font-family: 'Itim', cursive; 
+            background: linear-gradient(135deg, #FFDEE9 0%, #B5FFFC 100%); 
+            display: flex; flex-direction: column; align-items: center; 
+            min-height: 100vh; margin: 0; padding: 20px;
+        }
+
+        .game-container { flex: 1; display: flex; justify-content: center; align-items: center; width: 100%; max-width: 400px; }
+
+        .game-card { 
+            background: white; padding: 30px 20px; border-radius: 30px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15); text-align: center; 
+            width: 100%; border: 6px solid var(--secondary); position: relative;
+            overflow: hidden;
+        }
+
+        /* แถบเวลาถอยหลัง */
+        #timer-bar {
+            position: absolute; top: 0; left: 0; height: 8px;
+            background: var(--primary); width: 100%; transition: width 0.1s linear;
+        }
+
+        h1 { color: var(--primary); font-size: 1.8rem; margin: 0 0 10px 0; }
+        .math-box { font-size: 4rem; margin: 10px 0; color: var(--accent); text-shadow: 2px 2px #dff9fb; }
+
+        input { 
+            width: 100%; padding: 15px; font-size: 1.6rem; 
+            border: 3px solid #f0932b; border-radius: 15px; 
+            text-align: center; outline: none; margin-bottom: 15px;
+            font-family: 'Itim', cursive;
+        }
+
+        .btn { 
+            background: var(--success); color: white; border: none; 
+            padding: 18px; border-radius: 50px; font-size: 1.4rem; 
+            cursor: pointer; width: 100%; font-family: 'Itim', cursive;
+            box-shadow: 0 5px #27ae60;
+        }
+
+        #game-screen, #result-screen { display: none; }
+
+        .rank-table { 
+            width: 100%; margin-top: 15px; border-collapse: collapse; 
+            font-size: 1rem; border-radius: 12px; overflow: hidden;
+        }
+        .rank-table th { background: #f0932b; color: white; padding: 10px; }
+        .rank-table td { padding: 10px; border-bottom: 1px solid #eee; background: #fff; }
+
+        .footer-credit { 
+            margin-top: 20px; padding: 15px; color: #636e72; 
+            font-size: 1.1rem; font-weight: bold; width: 100%; 
+            text-align: center; border-top: 2px dashed var(--secondary);
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="game-card">
+        <div id="timer-bar"></div>
+        
+        <!-- หน้าแรก -->
+        <div id="start-screen">
+            <h1>🎮 บวกเลขแสนสนุก</h1>
+            <p style="color:red; font-weight:bold;">⚠️ มีเวลาแค่ 5 วินาทีต่อข้อ!</p>
+            <input type="text" id="player-name" placeholder="ชื่อของคุณ" maxlength="12">
+            <button class="btn" onclick="startGame()">เริ่มท้าทาย!</button>
+        </div>
+
+        <!-- หน้าเล่นเกม -->
+        <div id="game-screen">
+            <div style="display:flex; justify-content:space-between; color:#636e72;">
+                <span id="p-display">👤: </span>
+                <span id="q-number">ข้อที่ 1/10</span>
+            </div>
+            <div class="math-box" id="math-question">? + ?</div>
+            <input type="number" id="user-input" pattern="\d*" inputmode="numeric" placeholder="ตอบด่วน!">
+            <button class="btn" onclick="checkAnswer()">ส่งคำตอบ</button>
+        </div>
+
+        <!-- หน้าสรุปผล -->
+        <div id="result-screen">
+            <h2 style="margin:0; color:var(--accent);">🏆 TOP 10 RANKING 🏆</h2>
+            <table class="rank-table">
+                <thead><tr><th>ที่</th><th>ชื่อ</th><th>คะแนน</th></tr></thead>
+                <tbody id="leaderboard-body"></tbody>
+            </table>
+            <button class="btn" style="margin-top:20px; background:#3498db; box-shadow:0 5px #2980b9;" onclick="location.reload()">เล่นใหม่</button>
+        </div>
+    </div>
+</div>
+
+<div class="footer-credit">🚀 Created By Jamasu</div>
+
+<script>
+    let score = 0, currentQ = 1, ans = 0, playerName = "";
+    let timeLeft = 100; // เปอร์เซ็นต์แถบเวลา
+    let timerInterval;
+    const maxQ = 10;
+    const timePerQuestion = 5000; // 5 วินาที (มิลลิวินาที)
+
+    function startGame() {
+        let name = document.getElementById('player-name').value.trim();
+        if (!name) { alert("ใส่ชื่อก่อนเริ่มนะครับ"); return; }
+        playerName = name;
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'block';
+        document.getElementById('p-display').innerText = `👤: ${playerName}`;
+        createQuiz();
+    }
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        timeLeft = 100;
+        const bar = document.getElementById('timer-bar');
+        const startTime = Date.now();
+        
+        timerInterval = setInterval(() => {
+            let elapsed = Date.now() - startTime;
+            timeLeft = 100 - (elapsed / timePerQuestion * 100);
+            bar.style.width = timeLeft + "%";
+            
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                currentQ++;
+                createQuiz(); // ข้ามข้อเมื่อหมดเวลา
+            }
+        }, 50);
+    }
+
+    function createQuiz() {
+        if (currentQ > maxQ) { finishGame(); return; }
+        document.getElementById('q-number').innerText = `ข้อที่ ${currentQ}/${maxQ}`;
+        let a = Math.floor(Math.random() * 25) + 1, b = Math.floor(Math.random() * 25) + 1;
+        ans = a + b;
+        document.getElementById('math-question').innerText = `${a} + ${b}`;
+        let input = document.getElementById('user-input');
+        input.value = '';
+        input.focus();
+        startTimer();
+    }
+
+    function checkAnswer() {
+        let val = parseInt(document.getElementById('user-input').value);
+        if (isNaN(val)) return;
+        if (val === ans) score++;
+        clearInterval(timerInterval);
+        currentQ++;
+        createQuiz();
+    }
+
+    function finishGame() {
+        clearInterval(timerInterval);
+        document.getElementById('timer-bar').style.width = "0%";
+        document.getElementById('game-screen').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        saveRank(playerName, score);
+        showLeaderboard();
+    }
+
+    function saveRank(n, s) {
+        let list = JSON.parse(localStorage.getItem('JamasuTimerRank') || "[]");
+        list.push({ n, s, t: Date.now() });
+        list.sort((a,b) => b.s - a.s || b.t - a.t);
+        localStorage.setItem('JamasuTimerRank', JSON.stringify(list.slice(0, 10)));
+    }
+
+    function showLeaderboard() {
+        let list = JSON.parse(localStorage.getItem('JamasuTimerRank') || "[]");
+        let html = "";
+        for(let i=0; i<10; i++) {
+            html += `<tr><td>${i+1}</td><td>${list[i] ? list[i].n : '-'}</td><td>${list[i] ? list[i].s : '-'}</td></tr>`;
+        }
+        document.getElementById('leaderboard-body').innerHTML = html;
+    }
+
+    document.getElementById('user-input').addEventListener('keypress', e => e.key === 'Enter' && checkAnswer());
+</script>
+</body>
+</html>
